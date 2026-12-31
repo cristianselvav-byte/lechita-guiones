@@ -8,4 +8,7 @@ Quiero que sean virales: gancho fuerte en la primera línea, más misterio, más
 inocentes para niños, referencias que todo el mundo entiende, un apodo gracioso para cada niño y un final
 con misterio abierto. Marcas de emoción variadas para ElevenLabs v4.
 
+Cada guion va en inglés (v) y ADAPTADO al español (ve). Leé GUIA-GUIONES.md, VOCABULARIO.md y
+REFERENCIAS-VIRALES.md antes de escribir, y al final sumá 1 o 2 hallazgos nuevos a REFERENCIAS-VIRALES.md.
+
 No toques index.html ni los días anteriores. Cuando termines, decime la fecha y los 16 títulos.

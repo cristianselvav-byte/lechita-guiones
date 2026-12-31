@@ -5,7 +5,8 @@ Uso (Codex o a mano):
   python3 scripts/nuevo_dia.py --fecha 2027-01-01 --entrada borrador.json
   python3 scripts/nuevo_dia.py --revisar            (solo revisa todo lo que ya hay)
 
-borrador.json = lista de 16 objetos {"n","t","d","v"} (v = guion CON marcas de emoción).
+borrador.json = lista de 16 objetos {"n","t","d","v","ve"} (v = guion en inglés CON marcas,
+ve = el mismo guion ADAPTADO al español, también con marcas).
 El script crea "x" (sin marcas) y "m" (duración), revisa las reglas, escribe
 guiones/<fecha>.json y agrega la fecha a guiones/indice.json.
 """
@@ -15,6 +16,7 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 CARPETA = RAIZ / "guiones"
 INDICE = CARPETA / "indice.json"
 PALABRAS_MIN, PALABRAS_MAX = 380, 560   # unos 2:00 a 3:00
+ES_MIN, ES_MAX = 380, 650               # el español sale un poco más largo
 PPM = 188                               # palabras por minuto de la voz
 
 
@@ -63,6 +65,19 @@ def revisar_dia(guiones, fecha, avisos, estricto=True):
         pal = len(g.get("x", "").split())
         if not PALABRAS_MIN <= pal <= PALABRAS_MAX:
             avisos.append(f"{fecha} #{i}: tiene {pal} palabras (debe ser {PALABRAS_MIN}-{PALABRAS_MAX})"); ok = ok and not estricto
+        ve = g.get("ve", "")
+        if not ve:
+            avisos.append(f"{fecha} #{i}: falta la versión en español 've'"); ok = ok and not estricto
+        else:
+            if "En este mundo" not in ve[:160]:
+                avisos.append(f"{fecha} #{i}: el español no arranca con 'En este mundo...'")
+            if "[" not in ve:
+                avisos.append(f"{fecha} #{i}: el español no tiene marcas de emoción [..]"); ok = ok and not estricto
+            pe = len(re.sub(r"\[[^\]]*\]", " ", ve).split())
+            if not ES_MIN <= pe <= ES_MAX:
+                avisos.append(f"{fecha} #{i}: el español tiene {pe} palabras (debe ser {ES_MIN}-{ES_MAX})"); ok = ok and not estricto
+            if ve.strip() == v.strip():
+                avisos.append(f"{fecha} #{i}: 've' es igual al inglés"); ok = False
         if g.get("t") in vistos:
             avisos.append(f"{fecha} #{i}: título repetido"); ok = False
         vistos.add(g.get("t"))
@@ -81,6 +96,7 @@ def main():
     ap.add_argument("--entrada", help="borrador.json con los 16 guiones")
     ap.add_argument("--revisar", action="store_true")
     ap.add_argument("--forzar", action="store_true", help="sobrescribir un día que ya existe")
+    ap.add_argument("--agregar-espanol", metavar="ARCHIVO", help="ARCHIVO = lista de 16 textos 've' para un día que ya existe (con --fecha)")
     a = ap.parse_args()
     avisos = []
 
@@ -91,6 +107,20 @@ def main():
             todo_ok &= revisar_dia(datos["guiones"], f, avisos, estricto=False)
         print("\n".join(avisos) or "Todo bien.")
         sys.exit(0 if todo_ok else 1)
+
+    if a.agregar_espanol:
+        destino = CARPETA / f"{a.fecha}.json"
+        datos = json.loads(destino.read_text(encoding="utf-8"))
+        es = json.loads(pathlib.Path(a.agregar_espanol).read_text(encoding="utf-8"))
+        if len(es) != len(datos["guiones"]):
+            sys.exit(f"Hay {len(es)} textos en español y {len(datos['guiones'])} guiones.")
+        for g, t in zip(datos["guiones"], es):
+            g["ve"] = t.strip()
+        if any(not g["ve"] for g in datos["guiones"]) or not revisar_dia(datos["guiones"], a.fecha, avisos, estricto=False):
+            print("\n".join(avisos)); sys.exit("No guardé nada.")
+        print("\n".join(avisos) or "Todo bien.")
+        destino.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"Listo: español agregado a guiones/{a.fecha}.json"); return
 
     fecha = a.fecha or datetime.date.today().isoformat()
     datetime.date.fromisoformat(fecha)
@@ -104,7 +134,8 @@ def main():
     for i, g in enumerate(borrador):
         v = str(g["v"]).strip()
         x = sin_marcas(v)
-        guiones.append({"n": i, "t": str(g["t"]).strip(), "d": str(g["d"]).strip(), "m": duracion(x), "v": v, "x": x})
+        guiones.append({"n": i, "t": str(g["t"]).strip(), "d": str(g["d"]).strip(), "m": duracion(x), "v": v, "x": x,
+                        "ve": str(g.get("ve", "")).strip()})
 
     # que no repita títulos de los últimos 14 días
     viejos = set()
